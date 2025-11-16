@@ -1,0 +1,167 @@
+---
+title: "Hollow Knight Data Analysis"
+author: "Alex Zaugg"
+format:
+  html:
+    self-contained: true
+    page-layout: full
+    title-block-banner: true
+    toc: true
+    toc-depth: 3
+    toc-location: body
+    number-sections: false
+    html-math-method: katex
+    code-fold: true
+    code-summary: "Show the code"
+    code-overflow: wrap
+    code-copy: hover
+    code-tools:
+        source: false
+        toggle: true
+        caption: See code
+execute: 
+  warning: false
+  python: "C:/Users/A Pineapple/AppData/Local/Programs/Python/Python312/python.exe"
+---
+
+```{python}
+import pandas as pd
+import numpy as np
+from lets_plot import *
+LetsPlot.setup_html(isolated_frame=True)
+
+
+```
+
+```{python}
+
+# Enable LetsPlot for notebooks
+
+# Load the local Excel file (update the path if needed)
+df = pd.read_excel("Main.xlsx")
+sheet_names = pd.ExcelFile("Main.xlsx").sheet_names
+# print("Sheets available:", sheet_names)
+
+```
+
+## Combining Tables
+This combines the enemy and bosses tables together. 
+
+```{python}
+xls = pd.ExcelFile("Main.xlsx")
+# print("Sheets available:", xls.sheet_names)
+
+# Load specific sheets
+enemies = pd.read_excel(xls, "enemies")
+bosses = pd.read_excel(xls, "bosses_and_minibosses")
+
+# Add identifiers
+enemies["Type"] = "Enemy"
+bosses["Type"] = "Boss"
+
+# Combine data
+df_combat = pd.concat([enemies, bosses], ignore_index=True)
+
+df_combat
+
+```
+
+## Filtering
+This only displays Bosses or Enemies with over 750 Health
+```{python}
+# Filter
+df_combat["Health"] = pd.to_numeric(df_combat["Health"], errors="coerce")
+
+high_hp_enemies = df_combat[df_combat["Health"] >= 750]
+high_hp_enemies.head(10)
+```
+
+## Sorting
+This sorts the top 10 bosses/enemies with the most health. 
+```{python}
+#Sort
+df_sorted_hp = df_combat.sort_values(by="Health", ascending=False)
+df_sorted_hp.head(10)
+
+```
+
+## Graph For Sorting
+```{python}
+from lets_plot import *
+LetsPlot.setup_html(isolated_frame=True)
+
+# Get top 10 by Health
+top10_hp = df_sorted_hp.head(10)
+
+# Create bar chart
+ggplot(top10_hp, aes(x='Name', y='Health', fill='Type')) + \
+    geom_bar(stat='identity') + \
+    coord_flip() + \
+    ggtitle("Top 10 Highest HP Enemies/Bosses") + \
+    xlab("Enemy / Boss Name") + \
+    ylab("Health") + \
+    scale_fill_manual(values={"Enemy": "#1f77b4", "Boss": "#ff7f0e"})
+```
+
+
+## Aggregation
+This gets the mean value of health from enemies and bosses. 
+```{python}
+#Aggregation Average Health
+agg_stats = df_combat.groupby("Type")[["Health"]].mean()
+agg_stats
+
+```
+
+## Graph
+This graphs the average HP of enemies vs bosses. 
+```{python}
+from lets_plot import *
+
+ggplot(agg_stats.reset_index(), aes(x="Type", y="Health")) + \
+    geom_bar(stat="identity") + \
+    ggtitle("Average HP: Enemies vs Bosses")
+    
+```
+
+## Aggregation #2
+This gets the total number of enemies and bosses. 
+```{python}
+#Aggregation Number of Enemies vs Bosses
+agg_total_number = df_combat.groupby("Type")[["Name"]].count()
+agg_total_number.rename(columns={"Name": "Count"}, inplace=True)
+agg_total_number
+
+
+```
+
+
+
+## Extra
+I wanted to fix the table with charms and was able to remove the rows with null values as the charm name. But these rows had data for the row above so this moves it up. These numbers represent how much damage the charm does after you get a weapon upgrade. 
+```{python}
+
+charms = pd.read_excel(xls, "Charms")
+charms.head(100)
+
+charms["Nail Upgrade Damage"] = None
+
+
+missing_source_idx = charms[charms["Source"].isna()].index
+
+
+for idx in missing_source_idx:
+    charms.at[idx - 1, "Nail Upgrade Damage"] = charms.at[idx, "Damage"]
+
+
+charms_cleaned = charms[charms["Source"].notna()].copy()
+
+
+charms_cleaned.reset_index(drop=True, inplace=True)
+
+
+charms_cleaned.head(10)
+
+
+```
+
